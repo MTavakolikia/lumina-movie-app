@@ -40,7 +40,7 @@ export interface SocialLink {
 }
 
 export const SOCIAL_LINKS: readonly SocialLink[] = [
-  { href: "https://mtk-portfolio2.vercel.app/", label: "Portfolio", handle: "mtk-portfolio2.vercel.app" },
+  { href: "https://mohammadtavakolikia.ir/", label: "Portfolio", handle: "mohammadtavakolikia.ir" },
   { href: "https://instagram.com/mtwebdev.ir", label: "Instagram", handle: "@mtwebdev.ir" },
   { href: "https://t.me/mtwebdev_ir", label: "Telegram", handle: "@mtwebdev_ir" },
   { href: "mailto:mtwebdev66@gmail.com", label: "Email", handle: "mtwebdev66@gmail.com" },
