@@ -39,5 +39,5 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# another agent tool config (contains a key)
+# local tool settings (may contain a key)
 opencode.json
