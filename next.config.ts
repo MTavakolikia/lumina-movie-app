@@ -1,17 +1,30 @@
 import type { NextConfig } from "next";
+import { getSecurityHeaders } from "./lib/security/headers";
 
 /*
- * Image sources. The second block allows http://localhost mirrors of the
- * TMDb image CDN (see NEXT_PUBLIC_TMDB_IMAGE_BASE and
- * scripts/mock-tmdb.mjs) so the app can run fully offline on networks
- * where the CDN is unreachable.
+ * Security-related configuration.
+ *
+ * - Security headers are applied to every response.
+ * - Remote image hosts are restricted to the TMDb image CDN.
+ * - Local IP image optimization is only enabled outside production.
+ * - Image redirects are disabled (redirects could bypass remotePatterns).
  */
+const isDev = process.env.NODE_ENV !== "production";
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  reactStrictMode: true,
+
   images: {
-    // Permit local image mirrors (scripts/mock-tmdb.mjs, or a user-hosted
-    // proxy) — harmless unless someone actually configures one via
-    // NEXT_PUBLIC_TMDB_IMAGE_BASE.
-    dangerouslyAllowLocalIP: true,
+    // Required for the optional offline TMDb mock (scripts/mock-tmdb.mjs).
+    // Never allow this in production: it permits requests to loopback and
+    // private address ranges through the image optimizer.
+    dangerouslyAllowLocalIP: isDev,
+    dangerouslyAllowSVG: false,
+    maximumRedirects: 0,
+    minimumCacheTTL: 60 * 60 * 24,
+    // DetailsView requests quality 78; unsupported qualities return 400.
+    qualities: [75, 78],
     localPatterns: [
       {
         pathname: "/**",
@@ -26,19 +39,39 @@ const nextConfig: NextConfig = {
         pathname: "/t/p/**",
         search: "",
       },
-      {
-        protocol: "http",
-        hostname: "127.0.0.1",
-        pathname: "/img/**",
-        search: "",
-      },
-      {
-        protocol: "http",
-        hostname: "localhost",
-        pathname: "/img/**",
-        search: "",
-      },
+      ...(isDev
+        ? [
+            {
+              protocol: "http" as const,
+              hostname: "127.0.0.1",
+              pathname: "/img/**",
+              search: "",
+            },
+            {
+              protocol: "http" as const,
+              hostname: "localhost",
+              pathname: "/img/**",
+              search: "",
+            },
+          ]
+        : []),
     ],
+  },
+
+  experimental: {
+    serverActions: {
+      // Server Actions are public entry points; keep their bodies small.
+      bodySizeLimit: "256kb",
+    },
+  },
+
+  async headers() {
+    return [
+      {
+        source: "/(.*)",
+        headers: getSecurityHeaders(),
+      },
+    ];
   },
 };
 
