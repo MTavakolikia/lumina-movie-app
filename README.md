@@ -258,13 +258,13 @@ npm install
 
 ### 2. Add your TMDb token
 
-Create a `.env.local` file in the project root:
+Create a `.env.local` file in the project root (or copy `.env.example`):
 
 ```env
-NEXT_PUBLIC_TMDB_API_TOKEN=your_tmdb_v4_read_access_token
+TMDB_API_TOKEN=your_tmdb_v4_read_access_token
 ```
 
-Use the **API Read Access Token** from [TMDb's v4 settings](https://www.themoviedb.org/settings/api). It is the long JWT, not the shorter v3 API key. Even though the variable starts with `NEXT_PUBLIC_`, it is only read inside `services/tmdb.ts`, which runs on the server. Do not import it in a client component.
+Use the **API Read Access Token** from [TMDb's v4 settings](https://www.themoviedb.org/settings/api). It is the long JWT, not the shorter v3 API key. The variable is **server-only**: never add the `NEXT_PUBLIC_` prefix, and never import it in a client component.
 
 > [!IMPORTANT]
 > Keep the token out of version control. `.env*` files are ignored by the repository, but check your own setup before you push.
@@ -288,12 +288,18 @@ npm run start
 
 | Variable | Required | What it does |
 | --- | --- | --- |
-| `NEXT_PUBLIC_TMDB_API_TOKEN` | Yes | TMDb v4 Read Access Token, read only by the server-side service |
+| `TMDB_API_TOKEN` | Yes | TMDb v4 Read Access Token (server-only) |
 | `TMDB_API_BASE_URL` | No | Overrides the API base. Defaults to `https://api.themoviedb.org/3` |
 | `NEXT_PUBLIC_TMDB_IMAGE_BASE` | No | Overrides the image CDN. Defaults to `https://image.tmdb.org/t/p` |
+| `REDIS_URL` | Production | Distributed rate-limit storage (`redis://` or `rediss://`) |
+| `RATE_LIMIT_SALT` | Production | Salt for hashed rate-limit keys and security-log actors |
+| `APP_ORIGIN` | Production | Canonical public origin, e.g. `https://lumina.example.com` |
+| `TRUSTED_PROXY_HOPS` | Production | Number of reverse proxies in front of Next.js |
 | `HTTPS_PROXY` | No | Sends server-side requests through an HTTP proxy |
 | `NO_PROXY` | No | Hosts that should skip the proxy |
 | `MOCK_PORT` | No | Port for the local mock server. Defaults to `8321` |
+
+See [`.env.example`](./.env.example) for the full list, including request budgets, CORS origins and TMDb concurrency limits. Production deployments should follow [`SECURITY_DEPLOYMENT.md`](./SECURITY_DEPLOYMENT.md).
 
 If you are behind a proxy or VPN, set `HTTPS_PROXY` and restart the dev server. v2rayN commonly listens on `http://127.0.0.1:10809`; Clash Verge often uses `http://127.0.0.1:7890`.
 
@@ -396,6 +402,11 @@ lumina-movie-app/
 | `npm run build` | Creates a production build |
 | `npm run start` | Serves the production build |
 | `npm run lint` | Runs ESLint across the project |
+| `npm run typecheck` | Runs the TypeScript compiler without emitting |
+| `npm test` | Runs the Vitest security test suite |
+| `npm run security:check` | Typecheck + lint + tests |
+| `npm run security:audit` | Audits all dependencies for known vulnerabilities |
+| `npm run security:audit:prod` | Audits production dependencies only |
 | `node scripts/mock-tmdb.mjs` | Starts the local TMDb mock on port `8321` |
 
 ## Deploy
@@ -403,10 +414,13 @@ lumina-movie-app/
 Lumina is a standard Next.js app, so it runs on Vercel or any Node host that can run `next build` and `next start`.
 
 1. Import the repository into your host.
-2. Add `NEXT_PUBLIC_TMDB_API_TOKEN` as an environment variable.
-3. Deploy.
+2. Add `TMDB_API_TOKEN` as a **server-only** environment variable.
+3. Configure `REDIS_URL`, `RATE_LIMIT_SALT`, `APP_ORIGIN` and `TRUSTED_PROXY_HOPS` (see [`SECURITY_DEPLOYMENT.md`](./SECURITY_DEPLOYMENT.md)).
+4. Deploy.
 
-No database, cron job or extra service is needed. If you use the mock or a proxy in production, set those variables too, but a normal deployment only needs the token.
+No database is needed. Redis is required for distributed rate limiting in production; without it, public pages run with conservative per-instance limits and sensitive API/search traffic fails closed.
+
+For the security model, threat model and residual risks, read [`SECURITY.md`](./SECURITY.md) and [`SECURITY_AUDIT.md`](./SECURITY_AUDIT.md).
 
 ## Troubleshooting
 
