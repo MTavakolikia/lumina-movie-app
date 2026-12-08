@@ -8,5 +8,8 @@ export default async function LegacySearchRedirect({
   params: Promise<{ searchTerm: string }>;
 }) {
   const { searchTerm } = await params;
-  redirect(`/search?q=${encodeURIComponent(searchTerm)}`);
+  // The destination is always a local path; encodeURIComponent prevents
+  // header/URL injection through the dynamic segment.
+  const term = searchTerm.slice(0, 200);
+  redirect(`/search?q=${encodeURIComponent(term)}`);
 }

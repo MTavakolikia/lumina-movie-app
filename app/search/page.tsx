@@ -19,6 +19,7 @@ import {
   type BrowseFilterState,
 } from "@/lib/browse";
 import { readPage, readParam, type AnySearchParams } from "@/lib/params";
+import { sanitizeSearchQuery } from "@/lib/security/sanitization";
 import { discover, getTrending, resolveKeywords, search, type ListResult } from "@/services/tmdb";
 
 export const metadata: Metadata = {
@@ -36,7 +37,7 @@ export default async function SearchPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const page = readPage(params);
   const type = parseMediaType(readParam(params, "type"));
-  const query = readParam(params, "q").trim().slice(0, 80);
+  const query = sanitizeSearchQuery(readParam(params, "q"));
   const { values, filters } = parseBrowseFilters(type, params);
   const advanced = hasAdvancedFilters(values);
 

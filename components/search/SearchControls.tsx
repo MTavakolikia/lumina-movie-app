@@ -16,6 +16,7 @@ import {
   type BrowseFilterState,
 } from "@/lib/browse";
 import { cn } from "@/lib/cn";
+import { sanitizeSearchQuery } from "@/lib/security/sanitization";
 import { detailHref, formatRating, tmdbImage, year } from "@/lib/utils";
 
 /* ============================================================
@@ -56,7 +57,10 @@ function readHistory(): string[] {
     const raw = window.localStorage.getItem(HISTORY_KEY);
     const parsed: unknown = raw ? JSON.parse(raw) : [];
     historyCache = Array.isArray(parsed)
-      ? parsed.filter((item): item is string => typeof item === "string").slice(0, MAX_HISTORY)
+      ? parsed
+          .map((item) => (typeof item === "string" ? sanitizeSearchQuery(item) : ""))
+          .filter((item) => item.length >= 2)
+          .slice(0, MAX_HISTORY)
       : [];
   } catch {
     historyCache = [];
@@ -65,9 +69,13 @@ function readHistory(): string[] {
 }
 
 function writeHistory(next: string[]): void {
-  historyCache = next;
+  const safe = next
+    .map((item) => sanitizeSearchQuery(item))
+    .filter((item) => item.length >= 2)
+    .slice(0, MAX_HISTORY);
+  historyCache = safe;
   try {
-    window.localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+    window.localStorage.setItem(HISTORY_KEY, JSON.stringify(safe));
   } catch {
     // storage unavailable — the in-memory list still works for this session
   }
@@ -129,8 +137,8 @@ export default function SearchControls({ initialQuery, type, values }: SearchCon
   }
 
   const remember = useCallback((term: string) => {
-    const trimmed = term.trim();
-    if (!trimmed) return;
+    const trimmed = sanitizeSearchQuery(term);
+    if (trimmed.length < 2) return;
     writeHistory([trimmed, ...readHistory().filter((entry) => entry.toLowerCase() !== trimmed.toLowerCase())].slice(0, MAX_HISTORY));
   }, []);
 

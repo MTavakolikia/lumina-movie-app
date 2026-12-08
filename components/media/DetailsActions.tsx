@@ -6,6 +6,7 @@ import { FiExternalLink } from "react-icons/fi";
 import Button from "@/components/ui/Button";
 import WatchlistButton from "@/components/watchlist/WatchlistButton";
 import type { WatchlistEntry } from "@/components/watchlist/WatchlistProvider";
+import { safeHttpUrl, safeImdbId, safeYoutubeKey } from "@/lib/security/sanitization";
 import TrailerModal, { type TrailerTarget } from "./TrailerModal";
 
 interface DetailsActionsProps {
@@ -21,12 +22,17 @@ const EXTERNAL =
 
 export default function DetailsActions({ title, trailerKey, entry, homepage, imdbId }: DetailsActionsProps) {
   const [trailer, setTrailer] = useState<TrailerTarget | null>(null);
+  // TMDb data is external input. Re-validate here as defence in depth so a
+  // compromised/upstream payload can never become a javascript: href.
+  const safeTrailerKey = safeYoutubeKey(trailerKey);
+  const safeHomepage = safeHttpUrl(homepage);
+  const safeImdb = safeImdbId(imdbId);
 
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        {trailerKey && (
-          <Button variant="primary" size="lg" onClick={() => setTrailer({ key: trailerKey, title })}>
+        {safeTrailerKey && (
+          <Button variant="primary" size="lg" onClick={() => setTrailer({ key: safeTrailerKey, title })}>
             <FaPlay className="size-3" aria-hidden />
             Watch trailer
           </Button>
@@ -34,15 +40,15 @@ export default function DetailsActions({ title, trailerKey, entry, homepage, imd
 
         <WatchlistButton entry={entry} variant="label" />
 
-        {homepage && (
-          <a href={homepage} target="_blank" rel="noreferrer noopener" className={EXTERNAL}>
+        {safeHomepage && (
+          <a href={safeHomepage} target="_blank" rel="noreferrer noopener" className={EXTERNAL}>
             Official site
             <FiExternalLink className="size-3.5" aria-hidden />
           </a>
         )}
 
-        {imdbId && (
-          <a href={`https://www.imdb.com/title/${imdbId}/`} target="_blank" rel="noreferrer noopener" className={EXTERNAL}>
+        {safeImdb && (
+          <a href={`https://www.imdb.com/title/${safeImdb}/`} target="_blank" rel="noreferrer noopener" className={EXTERNAL}>
             IMDb
             <FiExternalLink className="size-3.5" aria-hidden />
           </a>

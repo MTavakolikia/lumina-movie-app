@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useSyncExternalStore } from "react";
 import type { MediaType } from "@/types/tmdb";
+import { safeImagePath, sanitizeText } from "@/lib/security/sanitization";
 
 /* ============================================================
    Local watchlist — persistent, no auth, cross-tab synced.
@@ -15,6 +16,32 @@ import type { MediaType } from "@/types/tmdb";
    ============================================================ */
 
 const STORAGE_KEY = "lumina:watchlist:v1";
+const MAX_ENTRIES = 500;
+
+function isMediaType(value: unknown): value is MediaType {
+  return value === "movie" || value === "tv";
+}
+
+/** localStorage is attacker-writable in a compromised browser; validate it. */
+function isWatchlistEntry(value: unknown): value is WatchlistEntry {
+  if (typeof value !== "object" || value === null) return false;
+  const entry = value as Partial<WatchlistEntry>;
+  return (
+    Number.isSafeInteger(entry.id) &&
+    (entry.id as number) > 0 &&
+    isMediaType(entry.mediaType) &&
+    typeof entry.title === "string" &&
+    entry.title.length > 0 &&
+    entry.title.length <= 300 &&
+    (entry.posterPath === null || safeImagePath(entry.posterPath) !== null) &&
+    (entry.backdropPath === null || safeImagePath(entry.backdropPath) !== null) &&
+    (entry.releaseDate === null || typeof entry.releaseDate === "string") &&
+    typeof entry.voteAverage === "number" &&
+    Number.isFinite(entry.voteAverage) &&
+    typeof entry.addedAt === "number" &&
+    Number.isFinite(entry.addedAt)
+  );
+}
 
 export interface WatchlistEntry {
   id: number;
@@ -46,10 +73,7 @@ function read(): WatchlistEntry[] {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     const parsed: unknown = raw ? JSON.parse(raw) : [];
     cache = Array.isArray(parsed)
-      ? parsed.filter(
-          (item): item is WatchlistEntry =>
-            typeof item === "object" && item !== null && typeof (item as WatchlistEntry).id === "number",
-        )
+      ? parsed.filter(isWatchlistEntry).slice(0, MAX_ENTRIES)
       : [];
   } catch {
     cache = [];
@@ -95,10 +119,16 @@ function hasEntry(id: number, mediaType: MediaType): boolean {
 function toggleEntry(entry: Omit<WatchlistEntry, "addedAt">): void {
   const items = read();
   const exists = items.some((item) => item.id === entry.id && item.mediaType === entry.mediaType);
+  const safeEntry: Omit<WatchlistEntry, "addedAt"> = {
+    ...entry,
+    title: sanitizeText(entry.title, 300) || "Untitled",
+    posterPath: safeImagePath(entry.posterPath),
+    backdropPath: safeImagePath(entry.backdropPath),
+  };
   write(
     exists
       ? items.filter((item) => !(item.id === entry.id && item.mediaType === entry.mediaType))
-      : [{ ...entry, addedAt: Date.now() }, ...items],
+      : [{ ...safeEntry, addedAt: Date.now() }, ...items].slice(0, MAX_ENTRIES),
   );
 }
 

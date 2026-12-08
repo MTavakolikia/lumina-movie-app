@@ -1,6 +1,7 @@
 "use client";
 
 import Modal from "@/components/ui/Modal";
+import { safeYoutubeKey } from "@/lib/security/sanitization";
 
 export interface TrailerTarget {
   key: string;
@@ -14,6 +15,8 @@ interface TrailerModalProps {
 
 /** YouTube trailer in a modal — the iframe only mounts while open, so audio stops on close. */
 export default function TrailerModal({ trailer, onClose }: TrailerModalProps) {
+  const safeKey = trailer ? safeYoutubeKey(trailer.key) : null;
+
   return (
     <Modal
       open={trailer !== null}
@@ -21,10 +24,10 @@ export default function TrailerModal({ trailer, onClose }: TrailerModalProps) {
       label={trailer ? `Trailer: ${trailer.title}` : "Trailer"}
       panelClassName="max-w-5xl bg-black"
     >
-      {trailer && (
+      {trailer && safeKey && (
         <div className="aspect-video w-full bg-black">
           <iframe
-            src={`https://www.youtube-nocookie.com/embed/${trailer.key}?autoplay=1&rel=0&modestbranding=1`}
+            src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(safeKey)}?autoplay=1&rel=0&modestbranding=1`}
             title={`${trailer.title} — official trailer`}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
             allowFullScreen

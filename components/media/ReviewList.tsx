@@ -6,6 +6,7 @@ import { FiExternalLink } from "react-icons/fi";
 import { LuQuote } from "react-icons/lu";
 import type { ReviewItem } from "@/types/tmdb";
 import { cn } from "@/lib/cn";
+import { safeHttpUrl } from "@/lib/security/sanitization";
 
 function formatReviewDate(value: string): string {
   if (!value) return "";
@@ -17,6 +18,10 @@ function formatReviewDate(value: string): string {
 function ReviewCard({ review }: { review: ReviewItem }) {
   const [expanded, setExpanded] = useState(false);
   const long = review.content.length > 460;
+  const externalUrl = safeHttpUrl(review.url, {
+    requireHttps: true,
+    allowedHosts: ["themoviedb.org"],
+  });
 
   return (
     <article className="relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface/50 p-5 sm:p-6">
@@ -61,9 +66,9 @@ function ReviewCard({ review }: { review: ReviewItem }) {
         ) : (
           <span />
         )}
-        {review.url && (
+        {externalUrl && (
           <a
-            href={review.url}
+            href={externalUrl}
             target="_blank"
             rel="noreferrer noopener"
             className="inline-flex items-center gap-1.5 text-[11px] text-faint transition-colors hover:text-accent"
