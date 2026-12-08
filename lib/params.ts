@@ -5,9 +5,12 @@
 
 export type AnySearchParams = Record<string, string | string[] | undefined>;
 
+const MAX_PARAM_LENGTH = 200;
+
 export function readParam(params: AnySearchParams, key: string): string {
   const value = params[key];
-  return (Array.isArray(value) ? value[0] : value) ?? "";
+  const first = Array.isArray(value) ? value[0] : value;
+  return typeof first === "string" ? first.slice(0, MAX_PARAM_LENGTH) : "";
 }
 
 export function readPage(params: AnySearchParams): number {

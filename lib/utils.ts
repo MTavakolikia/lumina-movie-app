@@ -2,18 +2,39 @@
    Shared helpers — TMDb artwork, formatting, labels
    ============================================================ */
 
+import { safeImagePath } from "@/lib/security/sanitization";
+
 export type ImageSize = "w92" | "w154" | "w185" | "w342" | "w500" | "w780" | "w1280" | "original";
 
 /**
  * Image host override — must be NEXT_PUBLIC so server and client render
  * identical URLs. Useful for blocked networks or image mirrors; defaults
- * to TMDb when unset.
+ * to TMDb when unset. Only http(s) origins are accepted.
  */
-const IMG = process.env.NEXT_PUBLIC_TMDB_IMAGE_BASE?.replace(/\/+$/, "") || "https://image.tmdb.org/t/p";
+function resolveImageBase(): string {
+  const fallback = "https://image.tmdb.org/t/p";
+  const configured = process.env.NEXT_PUBLIC_TMDB_IMAGE_BASE?.trim();
+  if (!configured) return fallback;
+  try {
+    const url = new URL(configured);
+    const localHost = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+    const allowed =
+      url.protocol === "https:" ||
+      (process.env.NODE_ENV !== "production" && url.protocol === "http:" && localHost);
+    if (!allowed || url.username || url.password) return fallback;
+    return url.href.replace(/\/+$/, "");
+  } catch {
+    return fallback;
+  }
+}
+
+const IMG = resolveImageBase();
 
 /** Builds a TMDb image URL, or null when there is no artwork. */
 export function tmdbImage(path: string | null | undefined, size: ImageSize = "w500"): string | null {
-  return path ? `${IMG}/${size}${path}` : null;
+  const safePath = safeImagePath(path);
+  if (!safePath) return null;
+  return `${IMG}/${size}${safePath}`;
 }
 
 export const FALLBACK_POSTER = "/default-image.png";
